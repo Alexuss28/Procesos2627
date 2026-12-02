@@ -77,6 +77,11 @@ const Rest = (() => {
     horasGrupo: (grupoId, mes) =>
       peticion('GET', `/api/grupos/${encodeURIComponent(grupoId)}/horas?mes=${encodeURIComponent(mes)}`),
 
+    // Calendario del móvil (URL secreta iCal)
+    estadoCalendario: () => peticion('GET', '/api/calendario'),
+    generarEnlaceCalendario: () => peticion('POST', '/api/calendario'),
+    desactivarCalendario: () => peticion('DELETE', '/api/calendario'),
+
     // Notificaciones
     notificaciones: () => peticion('GET', '/api/notificaciones'),
     leerNotificacion: (id) => peticion('POST', `/api/notificaciones/${encodeURIComponent(id)}/leer`),
