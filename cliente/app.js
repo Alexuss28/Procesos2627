@@ -329,6 +329,7 @@ const App = (() => {
           h('div', { class: 'grande' },
             h('strong', {}, yo.email),
             h('div', { class: 'sub' }, yo.rol === 'administrador' ? 'Administrador de la web' : 'Usuario'))),
+        seccionCalendario(),
         h('p', { class: 'sub' }, 'Si eliminas tu cuenta se borrarán también los grupos de los que eres encargado, con sus turnos.'),
       ],
       acciones: [
@@ -355,6 +356,79 @@ const App = (() => {
         },
       ],
     });
+  }
+
+  // Sincronizar mis turnos con el calendario del móvil (Google Calendar, iPhone, Outlook) mediante una URL secreta
+  function seccionCalendario() {
+    const caja = h('div', { class: 'calendario-sync' }, h('p', { class: 'sub' }, 'Cargando…'));
+    const fecha = (iso) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    const generar = (reemplaza) => accion(async () => {
+      if (reemplaza && !(await confirmar(
+        'Se creará un enlace nuevo y el anterior dejará de funcionar: tendrás que volver a suscribirte en tus calendarios.',
+        'Generar enlace nuevo'))) return;
+      pintar(await Rest.generarEnlaceCalendario());
+    });
+
+    function pintar(datos) {
+      const cab = h('div', { class: 'calendario-cab' },
+        h('strong', {}, '📅 Calendario del móvil'),
+        h('span', { class: `chip ${datos.activo ? 'ok' : ''}` }, datos.activo ? 'Activo' : 'Desactivado'));
+      let cuerpo;
+      if (datos.url) {
+        // Recién generado: es la única vez que se puede ver la URL (en el servidor solo se guarda su hash)
+        const entrada = h('input', { type: 'text', readonly: true, value: datos.url, onfocus: (e) => e.target.select() });
+        cuerpo = [
+          h('p', { class: 'sub' }, 'Copia este enlace y añádelo a tu calendario. Guárdalo bien: por seguridad solo se muestra ahora.'),
+          h('div', { class: 'fila-formulario' }, entrada,
+            h('button', {
+              class: 'btn primario', type: 'button',
+              onclick: () => accion(async () => {
+                await navigator.clipboard.writeText(datos.url);
+                toast('Enlace copiado');
+              }),
+            }, 'Copiar')),
+          h('div', { class: 'fila-inline calendario-acciones' },
+            h('a', { class: 'btn pequeno', href: datos.webcal }, '📱 Abrir en mi calendario'),
+            h('a', {
+              class: 'btn pequeno', target: '_blank', rel: 'noopener',
+              href: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(datos.webcal)}`,
+            }, 'Añadir a Google Calendar')),
+          h('details', { class: 'sub' },
+            h('summary', {}, '¿Cómo lo añado a mano?'),
+            h('p', {}, h('strong', {}, 'Google Calendar (web): '), 'Otros calendarios → + → Desde URL → pega el enlace.'),
+            h('p', {}, h('strong', {}, 'iPhone: '), 'Ajustes → Calendario → Cuentas → Añadir cuenta → Otra → Añadir calendario suscrito.'),
+            h('p', {}, 'Tu calendario lo irá actualizando solo (cada pocas horas, según la aplicación).')),
+        ];
+      } else if (datos.activo) {
+        cuerpo = [
+          h('p', { class: 'sub' }, `Tus turnos se sincronizan con tu calendario desde el ${fecha(datos.activadoEn)}. `
+            + 'Si has perdido el enlace o crees que alguien lo tiene, genera uno nuevo.'),
+          h('div', { class: 'fila-inline calendario-acciones' },
+            h('button', { class: 'btn pequeno', type: 'button', onclick: () => generar(true) }, 'Generar enlace nuevo'),
+            h('button', {
+              class: 'btn pequeno fantasma', type: 'button',
+              onclick: () => accion(async () => {
+                if (!(await confirmar('Tus turnos dejarán de actualizarse en los calendarios suscritos.', 'Desactivar'))) return;
+                pintar(await Rest.desactivarCalendario());
+                toast('Sincronización desactivada');
+              }),
+            }, 'Desactivar')),
+        ];
+      } else {
+        cuerpo = [
+          h('p', { class: 'sub' }, 'Ve tus turnos en Google Calendar, en el calendario del iPhone o en Outlook, '
+            + 'y que se actualicen solos cuando te cambien un turno.'),
+          h('button', { class: 'btn primario pequeno', type: 'button', onclick: () => generar(false) }, 'Activar sincronización'),
+        ];
+      }
+      caja.replaceChildren(cab, ...cuerpo);
+    }
+
+    Rest.estadoCalendario().then(pintar).catch((e) => {
+      caja.replaceChildren(h('p', { class: 'sub' }, e.message || 'No se pudo cargar el estado del calendario'));
+    });
+    return caja;
   }
 
   // ================================================================ Administración de la web (solo rol administrador)

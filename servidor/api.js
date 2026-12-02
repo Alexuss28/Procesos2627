@@ -14,11 +14,14 @@ const { crearServicioSolicitudes } = require('./logica-solicitudes');
 const { crearServicioHoras } = require('./logica-horas');
 const { crearRepoNotificacionesMemoria, crearRepoNotificacionesPostgres } = require('./datos-notificaciones');
 const { crearServicioNotificaciones } = require('./logica-notificaciones');
+const { crearServicioCalendario } = require('./logica-calendario');
 const { crearCorreoBrevo } = require('./correo');
 const { crearGoogle } = require('./google');
 const { log } = require('./logger');
 
-function crearApp({ servicio, turnos, grupos, solicitudes, horas, notificaciones, store, google = null }) {
+function crearApp({
+  servicio, turnos, grupos, solicitudes, horas, notificaciones, calendario, store, google = null, urlBase = '',
+}) {
   const app = express();
   const produccion = process.env.NODE_ENV === 'production';
   if (produccion) app.set('trust proxy', 1); // Render va detrás de un proxy HTTPS
@@ -29,7 +32,9 @@ function crearApp({ servicio, turnos, grupos, solicitudes, horas, notificaciones
   app.use((req, res, next) => {
     res.on('finish', () => log('info', 'petición', {
       metodo: req.method,
-      ruta: req.path, // sin query string: el token y el código OAuth no deben quedar en los logs
+      // sin query string: el token y el código OAuth no deben quedar en los logs.
+      // Por lo mismo se oculta el token de la URL del calendario, que va en la ruta.
+      ruta: req.path.replace(/^(\/api\/calendario\/feed\/)[^/]+/, '$1***'),
       estado: res.statusCode,
     }));
     next();
@@ -305,6 +310,34 @@ function crearApp({ servicio, turnos, grupos, solicitudes, horas, notificaciones
     res.status(204).end();
   }));
 
+  // ---------------------------------------------------------------- Calendario del móvil (iCal)
+  app.get('/api/calendario', requiereSesion, wrap(async (req, res) => {
+    res.json(await calendario.estado(req.session.usuarioId));
+  }));
+
+  // Genera una URL secreta nueva (la anterior deja de funcionar). Se muestra solo esta vez.
+  app.post('/api/calendario', requiereSesion, wrap(async (req, res) => {
+    res.status(201).json(await calendario.generarEnlace(req.session.usuarioId, {
+      urlBase: urlBase || `${req.protocol}://${req.get('host')}`,
+    }));
+  }));
+
+  app.delete('/api/calendario', requiereSesion, wrap(async (req, res) => {
+    res.json(await calendario.desactivar(req.session.usuarioId));
+  }));
+
+  // Público (sin sesión): lo piden Google Calendar, Apple Calendar u Outlook. El token es la credencial.
+  app.get('/api/calendario/feed/:token.ics', wrap(async (req, res) => {
+    const ics = await calendario.feed(req.params.token);
+    res.set({
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': 'inline; filename="mis-turnos.ics"',
+      'Cache-Control': 'private, max-age=300',
+      'X-Robots-Tag': 'noindex',
+    });
+    res.send(ics);
+  }));
+
   // ---------------------------------------------------------------- Errores
   app.use((err, req, res, next) => {
     if (err.type === 'entity.parse.failed') {
@@ -381,6 +414,7 @@ async function arrancar() {
     repo: repoSolicitudes, repoTurnos, repoGrupos, repoUsuarios: repo, notificar, log,
   });
   const horas = crearServicioHoras({ repoTurnos, repoGrupos, repoUsuarios: repo });
+  const calendario = crearServicioCalendario({ repoUsuarios: repo, repoTurnos, repoGrupos, log });
 
   if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
     await servicio.asegurarAdministrador(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
@@ -389,7 +423,9 @@ async function arrancar() {
   }
 
   const puerto = process.env.PORT || 3000;
-  crearApp({ servicio, turnos, grupos, solicitudes, horas, notificaciones, store, google }).listen(puerto, () => log('info', 'servidor arrancado', { puerto }));
+  crearApp({
+    servicio, turnos, grupos, solicitudes, horas, notificaciones, calendario, store, google, urlBase,
+  }).listen(puerto, () => log('info', 'servidor arrancado', { puerto }));
 }
 
 if (require.main === module) {
