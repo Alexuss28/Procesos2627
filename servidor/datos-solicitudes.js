@@ -13,10 +13,10 @@ function crearRepoSolicitudesMemoria({ repoTurnos }) {
   return {
     async crear(s) { solicitudes.set(s.id, { ...s }); },
     async buscarPorId(id) { return copia(solicitudes.get(id)); },
-    // Una solicitud pendiente por turno de origen
+    // La solicitud pendiente en la que participa un turno, como origen o como destino de un intercambio
     async buscarPendientePorTurno(turnoId) {
       return copia([...solicitudes.values()].find(
-        (s) => s.turnoOrigenId === turnoId && s.estado === 'pendiente'));
+        (s) => (s.turnoOrigenId === turnoId || s.turnoDestinoId === turnoId) && s.estado === 'pendiente'));
     },
     async listarPorGrupo(grupoId, { estado } = {}) {
       return [...solicitudes.values()]
@@ -123,7 +123,8 @@ function crearRepoSolicitudesPostgres(pool) {
     },
     async buscarPendientePorTurno(turnoId) {
       const r = await pool.query(
-        "SELECT * FROM solicitudes_cambio WHERE turno_origen_id = $1 AND estado = 'pendiente'", [turnoId]);
+        `SELECT * FROM solicitudes_cambio
+          WHERE (turno_origen_id = $1 OR turno_destino_id = $1) AND estado = 'pendiente'`, [turnoId]);
       return mapear(r.rows[0]) || null;
     },
     async listarPorGrupo(grupoId, { estado } = {}) {

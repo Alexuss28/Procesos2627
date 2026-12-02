@@ -133,8 +133,12 @@ function crearServicioSolicitudes({
         }
       }
 
+      // Un turno solo puede estar en una solicitud pendiente, tanto si se ofrece como si se pide a cambio
       if (await repo.buscarPendientePorTurno(origen.id)) {
         throw new ErrorApp('SOLICITUD_DUPLICADA', 'Ese turno ya tiene una solicitud pendiente', 409);
+      }
+      if (destino && await repo.buscarPendientePorTurno(destino.id)) {
+        throw new ErrorApp('SOLICITUD_DUPLICADA', 'El turno de tu compañero ya tiene una solicitud pendiente', 409);
       }
       await comprobarCambio({ tipo, origen, destino, solicitanteId: actorId, companeroId });
 
