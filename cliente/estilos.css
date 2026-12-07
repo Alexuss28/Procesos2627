@@ -188,3 +188,12 @@ input[type=text], input[type=email], input[type=password], input[type=datetime-l
   .solo-ancho { display: none; }
   .panel-notif { position: fixed; left: 1rem; right: 1rem; width: auto; top: 4rem; }
 }
+/* Mi cuenta → calendario del móvil */
+.calendario-sync { margin: 1rem 0; padding: .9rem 1rem; border: 1px solid var(--borde); border-radius: var(--radio); background: #fafafa; }
+.calendario-cab { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.calendario-sync .fila-formulario input { font-family: ui-monospace, monospace; font-size: .8rem; }
+.calendario-acciones { flex-wrap: wrap; margin-top: .7rem; }
+.calendario-sync details { margin-top: .7rem; }
+.calendario-sync details summary { cursor: pointer; }
+.calendario-sync details p { margin-top: .35rem; }
+.calendario-sync a.btn { text-decoration: none; color: inherit; }

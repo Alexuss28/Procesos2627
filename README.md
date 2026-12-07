@@ -16,6 +16,7 @@ Proyecto individual de *Procesos de Ingeniería del Software* (curso 2026-2027).
 - Aprobar o rechazar solicitudes.
 - Notificar modificaciones.
 - Consultar horas trabajadas.
+- Ver tus turnos en el calendario del móvil (Google Calendar, iPhone, Outlook) y que se actualicen solos.
 
 ## Tecnologías
 
@@ -162,6 +163,13 @@ Las credenciales de prueba para la revisión se envían junto con la entrega, no
 
 - Cada empleado ve las suyas por mes, sumando todos sus grupos y desglosadas por grupo. El encargado ve las de cada empleado de su grupo.
 - Los meses se calculan en la hora de Madrid, con horario de verano e invierno, y un turno que cruza de mes se reparte entre los dos.
+
+#### Calendario del móvil (iCal)
+
+- En **Mi cuenta → Calendario del móvil**, cada usuario activa una URL secreta (`/api/calendario/feed/<token>.ics`) con sus turnos en formato iCalendar (RFC 5545). Se añade una vez a Google Calendar, al calendario del iPhone o a Outlook (botón «Abrir en mi calendario» con `webcal://`), y el calendario la vuelve a consultar cada cierto tiempo: las ediciones, cesiones e intercambios aprobados aparecen solos.
+- Incluye los turnos del último mes y de los próximos seis, en todos sus grupos, con el nombre del grupo y la nota. Cada evento usa el id del turno como `UID`, así que un turno editado se actualiza en el móvil en lugar de duplicarse.
+- **Seguridad:** la URL la piden los servidores de Google o Apple sin cookie, así que el token es la credencial. Son 32 bytes aleatorios, en la base de datos solo se guarda su hash SHA-256 (como el token de confirmación), solo se muestra al generarlo y se oculta en los logs. Generar un enlace nuevo o desactivar la sincronización anula el anterior.
+- Rutas: `GET /api/calendario` (estado), `POST /api/calendario` (generar enlace), `DELETE /api/calendario` (desactivar) y `GET /api/calendario/feed/:token.ics` (pública).
 
 ## Flujo de trabajo y CI/CD
 

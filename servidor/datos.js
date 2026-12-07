@@ -10,6 +10,9 @@ function crearRepoMemoria() {
     async buscarPorToken(hash) {
       return [...usuarios.values()].find((u) => u.tokenConfirmacion === hash) || null;
     },
+    async buscarPorTokenCalendario(hash) {
+      return [...usuarios.values()].find((u) => u.tokenCalendario === hash) || null;
+    },
     async buscarPorProveedor(proveedor, proveedorId) {
       return [...usuarios.values()].find(
         (u) => u.proveedor === proveedor && u.proveedorId === proveedorId
@@ -31,6 +34,8 @@ const COLUMNAS = {
   estado: 'estado',
   tokenConfirmacion: 'token_confirmacion',
   tokenExpira: 'token_expira',
+  tokenCalendario: 'token_calendario',
+  calendarioActivadoEn: 'calendario_activado_en',
 };
 
 function crearRepoPostgres(connectionString) {
@@ -71,6 +76,11 @@ function crearRepoPostgres(connectionString) {
       await pool.query('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS proveedor_id TEXT');
       await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS usuarios_proveedor_idx
                         ON usuarios (proveedor, proveedor_id) WHERE proveedor_id IS NOT NULL`);
+      // Sincronización con el calendario del móvil (hash del token de la URL secreta)
+      await pool.query('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS token_calendario TEXT');
+      await pool.query('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS calendario_activado_en TIMESTAMPTZ');
+      await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS usuarios_token_calendario_idx
+                        ON usuarios (token_calendario) WHERE token_calendario IS NOT NULL`);
     },
 
     async crear(u) {
@@ -93,6 +103,10 @@ function crearRepoPostgres(connectionString) {
     },
     async buscarPorToken(hash) {
       const r = await pool.query('SELECT * FROM usuarios WHERE token_confirmacion = $1', [hash]);
+      return mapear(r.rows[0]) || null;
+    },
+    async buscarPorTokenCalendario(hash) {
+      const r = await pool.query('SELECT * FROM usuarios WHERE token_calendario = $1', [hash]);
       return mapear(r.rows[0]) || null;
     },
     async buscarPorProveedor(proveedor, proveedorId) {
