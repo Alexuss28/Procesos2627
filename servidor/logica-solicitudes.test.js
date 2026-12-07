@@ -181,6 +181,37 @@ test('un turno no puede tener dos solicitudes pendientes (caso de error)', async
   );
 });
 
+test('el turno pedido en un intercambio pendiente tampoco admite otra solicitud (caso de error)', async () => {
+  const e = await escenario();
+  // Ana pide cambiar su t1 por el t2 de Luis: t2 queda comprometido aunque no sea el turno de origen
+  await e.solicitudes.crearSolicitud(e.ana.id, e.g.id,
+    { tipo: 'intercambio', turnoId: e.t1.id, companeroId: e.luis.id, turnoDestinoId: e.t2.id });
+  // Luis no puede pedir ceder ese mismo turno a Pepe mientras tanto...
+  await assert.rejects(
+    () => e.solicitudes.crearSolicitud(e.luis.id, e.g.id, { tipo: 'cesion', turnoId: e.t2.id, companeroId: e.pepe.id }),
+    { codigo: 'SOLICITUD_DUPLICADA' }
+  );
+  // ...ni Pepe puede pedirlo para un intercambio con un turno suyo
+  const t5 = await e.crear(e.pepe, 6, 9, 13);
+  await assert.rejects(
+    () => e.solicitudes.crearSolicitud(e.pepe.id, e.g.id,
+      { tipo: 'intercambio', turnoId: t5.id, companeroId: e.luis.id, turnoDestinoId: e.t2.id }),
+    { codigo: 'SOLICITUD_DUPLICADA' }
+  );
+  // El encargado solo tiene una solicitud que resolver sobre t2
+  assert.equal((await e.solicitudes.listarSolicitudes(e.jefe.id, e.g.id, { estado: 'pendiente' })).length, 1);
+});
+
+test('al cerrar el intercambio, su turno de destino vuelve a admitir solicitudes', async () => {
+  const e = await escenario();
+  const s = await e.solicitudes.crearSolicitud(e.ana.id, e.g.id,
+    { tipo: 'intercambio', turnoId: e.t1.id, companeroId: e.luis.id, turnoDestinoId: e.t2.id });
+  await e.solicitudes.cancelarSolicitud(e.ana.id, s.id);
+  const otra = await e.solicitudes.crearSolicitud(e.luis.id, e.g.id,
+    { tipo: 'cesion', turnoId: e.t2.id, companeroId: e.pepe.id });
+  assert.equal(otra.estado, 'pendiente');
+});
+
 test('no se pide un cambio que dejaría a alguien con dos turnos a la vez (caso de error)', async () => {
   const e = await escenario();
   // Luis ya trabaja el día 2 de 12 a 16: no puede recibir el turno de Ana del día 2 de 9 a 13
