@@ -409,7 +409,15 @@ async function arrancar() {
   const notificaciones = crearServicioNotificaciones({ repo: repoNotificaciones, repoUsuarios: repo, log });
   const { notificar } = notificaciones; // los demás servicios lo usan para avisar de lo que pasa
   const turnos = crearServicioTurnos({ repo: repoTurnos, repoGrupos, repoUsuarios: repo, notificar, log });
-  const grupos = crearServicioGrupos({ repo: repoGrupos, repoUsuarios: repo, repoTurnos, notificar, log });
+  const grupos = crearServicioGrupos({
+    repo: repoGrupos,
+    repoUsuarios: repo,
+    repoTurnos,
+    notificar,
+    servicioCorreo: correo,
+    urlBase,
+    log
+  });
   const solicitudes = crearServicioSolicitudes({
     repo: repoSolicitudes, repoTurnos, repoGrupos, repoUsuarios: repo, notificar, log,
   });
