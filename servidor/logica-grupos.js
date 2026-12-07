@@ -9,7 +9,7 @@ const iso = (fecha) => new Date(fecha).toISOString();
 
 // repoTurnos es opcional: si se pasa, al salir o ser expulsado alguien se borran sus turnos futuros
 // de ese grupo, y al eliminar un grupo se borran todos sus turnos.
-function crearServicioGrupos({ repo, repoUsuarios, repoTurnos = null, notificar = async () => {}, log = () => {} }) {
+function crearServicioGrupos({ repo, repoUsuarios, repoTurnos = null, notificar = async () => {}, servicioCorreo = null, urlBase = '', log = () => {} }) {
   async function obtenerActor(actorId) {
     const actor = actorId ? await repoUsuarios.buscarPorId(actorId) : null;
     if (!actor) throw new ErrorApp('NO_AUTENTICADO', 'Debes iniciar sesión', 401);
@@ -126,7 +126,27 @@ function crearServicioGrupos({ repo, repoUsuarios, repoTurnos = null, notificar 
       log('info', 'invitación creada', { id: inv.id, grupoId, actorId });
       // Si esa persona ya tiene cuenta, se le avisa; si no, la invitación la espera hasta que se registre
       if (existente) {
-        await notificar([existente.id], { tipo: 'grupo', grupoId, mensaje: `Te han invitado al grupo «${grupo.nombre}»` });
+        // Si ya tiene cuenta, recibe una notificación interna.
+        await notificar([existente.id], {
+          tipo: 'grupo',
+          grupoId,
+          mensaje: `Te han invitado al grupo «${grupo.nombre}»`
+        });
+      } else if (servicioCorreo && urlBase) {
+        // Si todavía no tiene cuenta, recibe un correo
+        // para registrarse y aceptar la invitación.
+        try {
+          await servicioCorreo.enviarInvitacion({
+            email: correo,
+            grupoNombre: grupo.nombre,
+            enlace: urlBase,
+          });
+        } catch (e) {
+          log('error', 'no se pudo enviar la invitación por correo', {
+            grupoId,
+            motivo: e.message,
+          });
+        }
       }
       return { id: inv.id, email: correo, estado: 'pendiente' };
     },
