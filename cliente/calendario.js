@@ -20,31 +20,73 @@ const VistaCalendario = (() => {
       ? [{ usuarioId: yo.id, email: yo.email }]
       : grupo.miembros.filter((m) => m.rol === 'empleado');
 
-    // Reparto de los turnos por persona y día (un turno cuenta en el día en que empieza)
+    // Reparto de los turnos por persona y día.
+    // Los turnos que cruzan medianoche se dividen visualmente,
+    // pero siguen haciendo referencia al mismo turno original.
     const dias = Array.from({ length: 7 }, (_, i) => UI.sumarDias(lunes, i));
     const hoy = UI.claveDia(new Date());
-    const clavesSemana = new Set(dias.map(UI.claveDia));
     const celdas = new Map();
     const minutosSemana = new Map();
+
     for (const t of turnos) {
-      const dia = UI.claveDia(new Date(t.inicio));
-      if (!clavesSemana.has(dia)) continue; // empezó la semana anterior: se ve allí
-      const clave = `${t.empleadoId}|${dia}`;
-      if (!celdas.has(clave)) celdas.set(clave, []);
-      celdas.get(clave).push(t);
-      minutosSemana.set(t.empleadoId,
-        (minutosSemana.get(t.empleadoId) || 0) + Math.round((new Date(t.fin) - new Date(t.inicio)) / 60000));
+      const inicio = new Date(t.inicio).getTime();
+      const fin = new Date(t.fin).getTime();
+
+      for (const dia of dias) {
+        const inicioDia = new Date(dia);
+        inicioDia.setHours(0, 0, 0, 0);
+
+        const finDia = new Date(inicioDia);
+        finDia.setDate(finDia.getDate() + 1);
+
+        // Recortar el turno a los límites del día.
+        const tramoInicio = Math.max(inicio, inicioDia.getTime());
+        const tramoFin = Math.min(fin, finDia.getTime());
+
+        // Si no hay horas de turno en este día, no se muestra.
+        if (tramoInicio >= tramoFin) continue;
+
+        const claveDia = UI.claveDia(dia);
+        const clave = `${t.empleadoId}|${claveDia}`;
+
+        if (!celdas.has(clave)) celdas.set(clave, []);
+
+        celdas.get(clave).push({
+          turno: t,
+          inicio: new Date(tramoInicio),
+          fin: new Date(tramoFin),
+        });
+
+        const minutos = Math.round((tramoFin - tramoInicio) / 60000);
+
+        minutosSemana.set(
+          t.empleadoId,
+          (minutosSemana.get(t.empleadoId) || 0) + minutos
+        );
+      }
     }
 
     const editable = esEncargado && modo === 'equipo';
-    const bloque = (t) => h('button', {
-      class: `turno ${t.empleadoId === yo.id ? 'propio' : ''}`,
-      style: `--c:${color(t.empleadoId)}`,
-      title: t.nota || '',
-      onclick: (e) => { e.stopPropagation(); detalle(ctx, t); },
-    },
-    UI.franjaHoras(t),
-    modo === 'mios' ? h('small', {}, t.grupoNombre || '') : (t.nota ? h('small', {}, t.nota) : null));
+    const bloque = (tramo) => {
+      const t = tramo.turno;
+
+      return h('button', {
+        class: `turno ${t.empleadoId === yo.id ? 'propio' : ''}`,
+        style: `--c:${color(t.empleadoId)}`,
+        title: t.nota || '',
+        onclick: (e) => {
+          e.stopPropagation();
+          detalle(ctx, t);
+        },
+      },
+      UI.franjaHoras({
+        inicio: tramo.inicio,
+        fin: tramo.fin,
+      }),
+      modo === 'mios'
+        ? h('small', {}, t.grupoNombre || '')
+        : (t.nota ? h('small', {}, t.nota) : null));
+    };
 
     const celdaPersona = (p) => h('div', { class: 'cal-persona' },
       avatar(p.email, p.usuarioId),
