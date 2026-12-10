@@ -1,179 +1,170 @@
-# Mi SaaS
+# Mi SaaS — Organizador de turnos
 
-Organizador de turnos y cambios entre empleados, pensado para pequeños negocios con personal que trabaja por turnos. Aplicación web tipo SaaS con gestión de usuarios, organizada en capas.
-Proyecto individual de *Procesos de Ingeniería del Software* (curso 2026-2027).
+Aplicación web SaaS para que pequeños negocios organicen los turnos de sus empleados, gestionen grupos de trabajo, tramiten cambios de turno y consulten las horas realizadas.
 
-- **URL pública:** https://procesos2627.onrender.com
+- **Aplicación desplegada:** https://procesos2627.onrender.com
 - **Repositorio:** https://github.com/Alexuss28/Procesos2627
+- **Documentación:** [`docs/README.md`](docs/README.md)
 
-> La capa gratuita de Render se suspende tras un periodo de inactividad: la primera petición puede tardar cerca de un minuto en responder.
+> Render puede suspender el servicio gratuito tras un periodo de inactividad. La primera petición puede tardar cerca de un minuto.
 
-## Qué permite hacer
+## Funcionalidades disponibles
 
-- Crear calendarios de turnos.
-- Consultar disponibilidad.
-- Solicitar cambios de turno.
-- Aprobar o rechazar solicitudes.
-- Notificar modificaciones.
-- Consultar horas trabajadas.
-- Ver tus turnos en el calendario del móvil (Google Calendar, iPhone, Outlook) y que se actualicen solos.
+### Cuentas y acceso
+- Registro con correo y contraseña. Las contraseñas se almacenan mediante hash con `bcryptjs`.
+- Confirmación de cuenta por correo mediante Brevo. En la aplicación desplegada está activada; el usuario debe confirmar su dirección antes de iniciar sesión. La opción se controla con `REQUIERE_CONFIRMACION`.
+- Reenvío del correo de confirmación.
+- Inicio y cierre de sesión con sesiones mantenidas mediante cookies `httpOnly`.
+- Registro e inicio de sesión con Google OAuth 2.0 cuando está configurado.
+- Roles de usuario y administrador de la aplicación.
+- El administrador puede consultar usuarios, comprobar si están activos y eliminar cuentas. Un usuario normal puede eliminar su propia cuenta.
+- Protección de rutas y comprobación de permisos en el servidor.
+
+### Grupos de trabajo
+- Crear y consultar grupos. Quien lo crea pasa a ser su encargado.
+- Una misma cuenta puede pertenecer a varios grupos y tener distintos roles en cada uno.
+- Invitar a personas mediante correo electrónico, incluso si todavía no tienen cuenta: la invitación queda pendiente hasta que se registren.
+- Consultar, aceptar o rechazar invitaciones recibidas.
+- Consultar y cancelar invitaciones de un grupo.
+- El encargado puede expulsar empleados y eliminar el grupo; los empleados pueden abandonar el grupo.
+- Límites de producto: hasta 5 grupos como encargado y 50 miembros por grupo.
+- Los permisos se basan en la pertenencia al grupo. Los usuarios ajenos no pueden consultar sus datos.
+
+### Turnos, calendario y disponibilidad
+- El encargado crea, edita y elimina turnos de los empleados de su grupo.
+- Los empleados consultan sus turnos y el calendario del equipo en una vista semanal.
+- Los turnos pueden incluir una nota visible para el encargado y el empleado propietario.
+- Validación de fechas, duración máxima y solapamientos. Se impiden solapamientos del mismo empleado incluso entre grupos distintos.
+- Consulta de disponibilidad: permite comprobar qué empleados del grupo están libres en una franja, teniendo en cuenta sus turnos en todos los grupos.
+- Los turnos que cruzan medianoche se representan repartidos entre los días correspondientes del calendario; las horas de cada tramo se contabilizan en el día/semana que corresponda.
+
+### Solicitudes de cambio
+- Un empleado puede solicitar ceder un turno a otro compañero o intercambiarlo por uno de sus turnos.
+- El encargado del grupo puede aprobar o rechazar solicitudes.
+- Los empleados pueden cancelar sus solicitudes cuando el estado lo permite.
+- Se comprueban los solapamientos al solicitar y de nuevo al aprobar.
+- La aprobación de un intercambio se realiza de forma atómica en PostgreSQL para evitar cambios parciales.
+- Las solicitudes se muestran a las personas afectadas y al encargado del grupo.
+
+### Horas trabajadas
+- Cada empleado puede consultar sus horas por mes, sumadas entre sus grupos y desglosadas por grupo.
+- El encargado puede consultar las horas de los empleados de su grupo.
+- Los turnos que cruzan de mes se reparten entre ambos meses usando la zona horaria de Madrid.
+
+### Notificaciones
+- Avisos internos sobre eventos relevantes de grupos, turnos y solicitudes.
+- Bandeja de notificaciones, marcado individual y marcado de todas como leídas.
+- Envío de correos de invitación y otros avisos cuando el servicio de correo está configurado.
+
+### Sincronización con el calendario del móvil (iCalendar)
+- Cada usuario puede generar una URL privada para sus turnos desde **Mi cuenta → Calendario del móvil**.
+- El enlace genera un feed iCalendar (`.ics`) compatible con Google Calendar, Calendario de Apple y Outlook.
+- Incluye los turnos de todos los grupos del usuario, con nombre del grupo y nota.
+- Los cambios de turnos se reflejan cuando la aplicación de calendario vuelve a consultar el feed.
+- Se puede generar un enlace nuevo o desactivar la sincronización; ambas acciones invalidan el enlace anterior.
+- El token es aleatorio, solo se muestra al generarlo y en la base de datos se conserva su hash.
 
 ## Tecnologías
 
-| Tecnología | Justificación |
+| Tecnología | Uso |
 |---|---|
-| Node.js + Express | Servidor ligero que sirve el frontend y la API desde el mismo origen. |
-| HTML + JavaScript (sin framework) | Interfaz sencilla, con la presentación y el cliente de comunicación separados. |
-| PostgreSQL en Supabase | Base de datos relacional real y persistente, con capa gratuita. |
-| pg | Cliente oficial de PostgreSQL para Node. |
-| bcryptjs | Hash seguro de contraseñas (nunca se guardan en texto plano). |
-| express-session + connect-pg-simple | Sesiones con cookie `httpOnly` guardadas en la base de datos, que sobreviven a recargas y reinicios. |
-| Brevo | Envío de los correos de confirmación de cuenta (y de invitaciones/notificaciones) mediante su servicio de correo transaccional. |
-| Google (OAuth 2.0) | Registro e inicio de sesión con cuenta de Google. |
-| dotenv | Carga de secretos desde variables de entorno en local. |
-| node:test | Framework de pruebas incluido en Node, sin dependencias adicionales. |
-| GitHub Actions | Integración continua: ejecuta las pruebas en cada pull request y en cada cambio en `main`. |
-| Render | Despliegue continuo en la nube: cada cambio en `main` se despliega automáticamente. |
+| Node.js 20 o superior | Entorno de ejecución |
+| Express | Servidor web y API HTTP |
+| HTML, CSS y JavaScript | Interfaz sin framework de cliente |
+| PostgreSQL / Supabase | Persistencia de usuarios, grupos, turnos y demás datos |
+| `pg` | Acceso a PostgreSQL |
+| `bcryptjs` | Hash de contraseñas |
+| `express-session` y `connect-pg-simple` | Sesiones y persistencia de sesiones en PostgreSQL |
+| Brevo | Correo transaccional |
+| Google OAuth 2.0 | Registro e inicio de sesión con Google |
+| `node:test` | Pruebas automatizadas |
+| GitHub Actions | Integración continua |
+| Render | Despliegue de la aplicación |
 
 ## Arquitectura
 
-```
-cliente/
-  index.html   → capa de presentación (interfaz)
-  rest.js      → cliente de comunicación con el servidor (único uso de fetch)
-servidor/
-  api.js       → capa API (rutas HTTP, sesión, gestión de errores)
-  logica.js    → capa de lógica de negocio (reglas de usuarios, grupos, turnos, solicitudes, validación, hash)
-  datos.js     → capa de acceso a datos (PostgreSQL y repositorio en memoria)
-  logger.js    → registro (log) de la actividad
-```
+El proyecto está organizado por capas:
 
-- El servidor sirve el frontend (mismo origen) y toda la lógica reside en el servidor.
-- La comunicación cliente-servidor se hace exclusivamente a través de la API (`/api/...`).
-- La lógica no depende de Express ni de PostgreSQL: recibe el repositorio como dependencia.
-- Los permisos se comprueban en el servidor: el rol de administrador de la web y la pertenencia a cada grupo (encargado o empleado).
+- `cliente/`: interfaz web y módulos de presentación.
+- `cliente/rest.js`: comunicación HTTP con la API.
+- `servidor/api.js`: rutas, sesiones, autenticación, autorización y tratamiento de errores.
+- `servidor/logica*.js`: reglas de negocio separadas por dominio (usuarios, grupos, turnos, solicitudes, horas, notificaciones y calendario).
+- `servidor/datos*.js`: repositorios en memoria y PostgreSQL.
+- `servidor/correo.js` y `servidor/google.js`: integraciones externas.
+- `servidor/logger.js`: registro de actividad.
 
-## Ejecutar en local
+La lógica de negocio recibe repositorios y servicios como dependencias, por lo que puede probarse sin depender directamente de Express o PostgreSQL. La interfaz se comunica con el servidor mediante la API `/api/...`.
 
-Requisitos: Node.js 20 o superior, una base de datos PostgreSQL (por ejemplo, un proyecto gratuito en Supabase) y, para probar el correo y Google, una cuenta de Brevo y un cliente OAuth de Google.
+## Puesta en marcha local
 
-1. Clonar el repositorio e instalar dependencias:
+Requisitos: Node.js 20 o superior. Para persistencia real se necesita una base PostgreSQL. Brevo y Google OAuth son necesarios para probar los respectivos flujos externos.
+
 ```bash
-   npm install
+git clone https://github.com/Alexuss28/Procesos2627.git
+cd Procesos2627
+npm install
 ```
-2. Copiar `.env.example` a `.env` y rellenar los valores (ver sección siguiente).
-3. Arrancar:
+
+Copia `.env.example` a `.env` y configura las variables necesarias. Después:
+
 ```bash
-   npm start
+npm start
 ```
-4. Abrir <http://localhost:3000>.
 
-Si `DATABASE_URL` está vacía, la aplicación arranca con datos en memoria (solo para desarrollo; se pierden al reiniciar).
+Abre http://localhost:3000.
 
-## Ejecutar las pruebas
+Si no se define `DATABASE_URL`, el servidor usa repositorios en memoria para desarrollo; los datos se pierden al reiniciar. La aplicación desplegada tiene activada la confirmación de cuentas por correo. Para reproducir ese comportamiento en local, configura `REQUIERE_CONFIRMACION=true`, `BREVO_API_KEY`, `MAIL_FROM` y `APP_URL`. Google requiere `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `APP_URL`.
+
+## Pruebas
 
 ```bash
 npm test
 ```
 
-Ejecuta las pruebas unitarias automatizadas de la capa de lógica (registro y confirmación de cuenta, inicio de sesión, roles, eliminación de usuarios, grupos, turnos, solicitudes de cambio, horas trabajadas y casos de error).
+El comando ejecuta las pruebas automatizadas con el test runner integrado de Node.js (`node --test`). La suite cubre la lógica de usuarios, grupos, turnos, solicitudes, horas, notificaciones y calendario, incluidos escenarios de error y regresión.
 
 ## Variables de entorno
 
-Solo se indican los nombres; los valores reales nunca se suben al repositorio (ver `.env.example`).
+Los valores secretos no deben subirse al repositorio. Consulta `.env.example`.
 
 | Variable | Descripción |
 |---|---|
-| `PORT` | Puerto del servidor (en Render lo asigna la plataforma). |
-| `NODE_ENV` | `development` o `production`. |
-| `DATABASE_URL` | Cadena de conexión a PostgreSQL. |
-| `SESSION_SECRET` | Clave para firmar la cookie de sesión. |
-| `ADMIN_EMAIL` | Email del administrador inicial. |
-| `ADMIN_PASSWORD` | Contraseña del administrador inicial. |
-| `REQUIERE_CONFIRMACION` | `true` para exigir confirmación de cuenta por correo (activado desde el Sprint 2); `false` para desarrollo sin envío de correos. |
-| `BREVO_API_KEY` | Clave de la API de Brevo para enviar correos. |
-| `MAIL_FROM` | Dirección remitente de los correos (verificada en Brevo). |
-| `GOOGLE_CLIENT_ID` | ID de cliente de OAuth de Google. |
-| `GOOGLE_CLIENT_SECRET` | Secreto del cliente de OAuth de Google. |
-| `BASE_URL` | URL pública de la aplicación, usada en los enlaces de los correos y en la redirección de Google. |
+| `PORT` | Puerto HTTP; por defecto `3000` (Render proporciona el suyo). |
+| `NODE_ENV` | Entorno de ejecución (`development` o `production`). |
+| `DATABASE_URL` | Cadena de conexión PostgreSQL. |
+| `SESSION_SECRET` | Secreto para firmar las sesiones. |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Credenciales para crear el administrador inicial si todavía no existe. |
+| `REQUIERE_CONFIRMACION` | `true` exige confirmar la cuenta por correo. |
+| `BREVO_API_KEY` | Clave de API de Brevo. |
+| `MAIL_FROM` | Remitente verificado en Brevo. |
+| `MAIL_FROM_NAME` | Nombre del remitente (opcional). |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Credenciales OAuth de Google. |
+| `APP_URL` | URL base pública usada en enlaces de correo y OAuth. |
 
-## Acceso como administrador
+## Evolución del proyecto
 
-El primer administrador se crea automáticamente al arrancar el servidor a partir de `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Si ya existe, no se modifica. Así no hay credenciales en el código ni endpoints públicos de promoción.
+- **Sprint 1:** cuentas, sesiones, roles, persistencia y administración básica de usuarios.
+- **Sprint 2:** confirmación de cuenta, Google OAuth, grupos, invitaciones, turnos, calendario semanal, disponibilidad, solicitudes de cambio y cálculo de horas.
+- **Sprint 3:** mejoras y correcciones del calendario y de las invitaciones por correo; sincronización de turnos con calendarios externos mediante iCalendar; ampliación de pruebas y documentación.
 
-El administrador es solo el de la web: gestiona cuentas, pero no tiene poder sobre los grupos ni los turnos de otros usuarios.
+### Issues y contribuciones del Sprint 3
 
-Las credenciales de prueba para la revisión se envían junto con la entrega, no se publican en este repositorio.
+Las issues públicas del repositorio incluyen:
+- **#13 — Turnos nocturnos que cruzan el límite semanal:** la vista semanal debe distribuir las horas entre los días reales del turno. La implementación actual divide cada turno por días antes de representarlo y sumar las horas de la semana.
+- **#19 — Invitación por correo a personas aún no registradas:** el servicio de grupos contempla el envío de invitación mediante el servicio de correo y conserva la invitación pendiente para cuando el destinatario se registre.
+- **#17 — Sincronización de turnos con el calendario del móvil:** implementada mediante el feed iCalendar descrito arriba; la PR asociada es la **#18**.
+- **#12 — Plantillas de turnos recurrentes o exportación de horas:** propuesta de mejora; no se presenta como funcionalidad implementada en esta versión.
 
-## Funcionalidades
+### Estado del repositorio en GitHub (10/12/2026)
 
-### Sprint 1: usuarios y sesiones
+- **Pull requests:** 14 en total; las 14 están cerradas. De ellas, **13 están fusionadas (*merged*)** y una, la **#10**, está cerrada sin fusionar. No hay pull requests abiertas.
+- **Issue #22 — Confirmación de correo:** cerrada. Se corrigió la configuración del despliegue y la confirmación de correo ya funciona en la aplicación publicada.
+- **Issue #12 — Plantillas recurrentes o exportación de horas:** sigue abierta como propuesta de mejora futura. No se va a implementar en esta entrega y no forma parte de las funcionalidades disponibles.
 
-- Registro de usuarios locales con contraseña almacenada con hash (bcrypt).
-- Inicio y cierre de sesión, con la sesión mantenida entre recargas.
-- Roles `usuario` y `administrador`.
-- Listado de usuarios y comprobación de si un usuario está activo (solo administrador).
-- Eliminación de usuarios: el administrador puede eliminar a cualquiera; un usuario normal solo su propia cuenta.
-- Rutas protegidas que rechazan peticiones sin sesión válida o sin el rol necesario.
-- Persistencia en PostgreSQL y registro de la actividad relevante.
+El detalle de las pull requests y de las issues relacionadas con el proyecto está en [docs/issues-pull-requests.md](docs/issues-pull-requests.md). Los estados pueden cambiar; consulta [Issues](https://github.com/Alexuss28/Procesos2627/issues) y [Pull requests](https://github.com/Alexuss28/Procesos2627/pulls) para ver el estado más reciente.
 
-### Sprint 2: cuentas, grupos, turnos y solicitudes
+## Calidad y despliegue
 
-#### Confirmación de cuenta por correo
-
-- Al registrar una cuenta nueva se envía un correo de confirmación mediante **Brevo**.
-- No se puede iniciar sesión hasta que la cuenta esté confirmada.
-- **Aviso:** el correo de confirmación puede llegar a la carpeta de **spam** o correo no deseado. Si no aparece en la bandeja de entrada, conviene revisarla.
-
-#### Registro e inicio de sesión con Google
-
-- Se puede registrar una cuenta e iniciar sesión con Google, sin necesidad de contraseña propia.
-
-#### Grupos de trabajo
-
-- Cualquier usuario puede crear un grupo y queda como su **encargado**. Hay un máximo de 5 grupos como encargado y de 50 miembros por grupo.
-- Una persona puede estar en varios grupos, por ejemplo como encargada de uno y como empleada de otro.
-- **Invitar:** el encargado invita por correo. La persona ve la invitación al entrar y la acepta o rechaza; al aceptar se convierte en empleado del grupo. Si el correo aún no tiene cuenta, la invitación espera hasta que se registre.
-- **Privacidad:** quien no es miembro de un grupo recibe «no existe» (404), no «prohibido», para que no se pueda averiguar qué grupos hay.
-- **Expulsar, salir y eliminar:** el encargado expulsa a empleados y elimina el grupo; un empleado puede salir. El encargado no puede salir ni ser expulsado.
-- **Limpieza:** al expulsar a alguien o al salir, se borran sus turnos futuros en ese grupo y se conserva el historial. Al eliminar el grupo se borran todos sus turnos.
-
-#### Gestión de turnos
-
-- Los turnos pertenecen a un grupo. El encargado del grupo crea, edita y elimina los turnos de su grupo; el administrador de la web recibe «no existe» si lo intenta, igual que cualquier ajeno al grupo.
-- Se rechazan los turnos que acaban antes de empezar, los de más de 12 horas y los que se solapan con otro del mismo empleado. Los turnos consecutivos sí son válidos.
-- Los turnos solo se asignan a miembros del grupo con rol de empleado y con cuenta activa.
-- **Solapes entre grupos:** una persona que trabaja en dos grupos no puede tener dos turnos a la vez, aunque sean de grupos distintos.
-- La nota de un turno solo la ven el encargado y su dueño.
-
-#### Calendario y disponibilidad
-
-- **Calendario:** cada empleado ve sus turnos y los del equipo en solo lectura, por semanas.
-- **Disponibilidad:** quién está libre en una franja, calculado a partir de los turnos existentes. Solo cuenta a los empleados del grupo, y está ocupado quien tenga un turno en cualquiera de sus grupos.
-
-#### Solicitudes de cambio de turno
-
-- Un empleado pide ceder su turno a un compañero o intercambiarlo por uno suyo. El encargado del grupo aprueba o rechaza; el compañero no tiene que aceptar.
-- Solo se piden cambios de turnos propios y futuros. El compañero debe ser otro empleado del grupo, y cada turno admite una sola solicitud pendiente.
-- Los solapes se comprueban dos veces: al pedir y al aprobar. Si entre medias alguien ha cambiado los turnos, la aprobación falla y la solicitud sigue pendiente (o queda «obsoleta»).
-- **Aprobar es atómico:** en PostgreSQL se marca la solicitud y se cambian de manos los dos turnos en una transacción. Si alguno ya no está en las manos esperadas, se deshace todo.
-- Cada empleado ve las solicitudes que le afectan, y el encargado ve todas las de su grupo.
-
-#### Horas trabajadas
-
-- Cada empleado ve las suyas por mes, sumando todos sus grupos y desglosadas por grupo. El encargado ve las de cada empleado de su grupo.
-- Los meses se calculan en la hora de Madrid, con horario de verano e invierno, y un turno que cruza de mes se reparte entre los dos.
-
-#### Calendario del móvil (iCal)
-
-- En **Mi cuenta → Calendario del móvil**, cada usuario activa una URL secreta (`/api/calendario/feed/<token>.ics`) con sus turnos en formato iCalendar (RFC 5545). Se añade una vez a Google Calendar, al calendario del iPhone o a Outlook (botón «Abrir en mi calendario» con `webcal://`), y el calendario la vuelve a consultar cada cierto tiempo: las ediciones, cesiones e intercambios aprobados aparecen solos.
-- Incluye los turnos del último mes y de los próximos seis, en todos sus grupos, con el nombre del grupo y la nota. Cada evento usa el id del turno como `UID`, así que un turno editado se actualiza en el móvil en lugar de duplicarse.
-- **Seguridad:** la URL la piden los servidores de Google o Apple sin cookie, así que el token es la credencial. Son 32 bytes aleatorios, en la base de datos solo se guarda su hash SHA-256 (como el token de confirmación), solo se muestra al generarlo y se oculta en los logs. Generar un enlace nuevo o desactivar la sincronización anula el anterior.
-- Rutas: `GET /api/calendario` (estado), `POST /api/calendario` (generar enlace), `DELETE /api/calendario` (desactivar) y `GET /api/calendario/feed/:token.ics` (pública).
-
-## Flujo de trabajo y CI/CD
-
-- **GitHub Flow:** una rama por cambio, pruebas en local antes del pull request e integración en `main` mediante pull request.
-- **Integración continua:** GitHub Actions (`.github/workflows/ci.yml`) ejecuta `npm ci` y `npm test` en cada pull request y en cada cambio en `main`.
-- **Despliegue continuo:** Render despliega automáticamente cada cambio que llega a `main`.
-- Los hitos están etiquetados en el historial (`hito-1`, `hito-2`, `hito-3`).to-1`, `hito-2`, `hito-3`).
+- Se trabaja mediante GitHub Flow: cambios en ramas y revisión mediante pull requests.
+- GitHub Actions ejecuta `npm ci` y `npm test` en pull requests y cambios en `main`.
+- Render despliega automáticamente los cambios integrados en `main`.
